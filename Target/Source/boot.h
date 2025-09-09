@@ -34,7 +34,7 @@
 /** \brief Main version number of the bootloader core. */
 #define BOOT_VERSION_CORE_MAIN     (1u)
 /** \brief Minor version number of the bootloader core. */
-#define BOOT_VERSION_CORE_MINOR    (19u)
+#define BOOT_VERSION_CORE_MINOR    (20u)
 /** \brief Patch number of the bootloader core. */
 #define BOOT_VERSION_CORE_PATCH    (0u)
 
@@ -63,6 +63,7 @@
 #include "backdoor.h"                                 /* backdoor entry module         */
 #include "file.h"                                     /* file system module            */
 #include "com.h"                                      /* communication interface       */
+#include "infotable.h"                                /* info table check module       */
 #if (ADDON_GATEWAY_MOD_ENABLE > 0)
 #include "gateway.h"                                  /* gateway add-on module         */
 #endif

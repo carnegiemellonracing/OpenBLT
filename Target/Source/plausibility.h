@@ -69,43 +69,43 @@
 *   C O M M U N I C A T I O N   I N T E R F A C E   C O N F I G U R A T I O N   C H E C K
 ****************************************************************************************/
 #ifndef BOOT_COM_CAN_TX_MAX_DATA
-#define BOOT_COM_CAN_TX_MAX_DATA       (0)
+#define BOOT_COM_CAN_TX_MAX_DATA       (8)
 #endif
 
 #ifndef BOOT_COM_CAN_RX_MAX_DATA
-#define BOOT_COM_CAN_RX_MAX_DATA       (0)
+#define BOOT_COM_CAN_RX_MAX_DATA       (8)
 #endif
 
 #ifndef BOOT_COM_RS232_TX_MAX_DATA
-#define BOOT_COM_RS232_TX_MAX_DATA     (0)
+#define BOOT_COM_RS232_TX_MAX_DATA     (129)
 #endif
 
 #ifndef BOOT_COM_RS232_RX_MAX_DATA
-#define BOOT_COM_RS232_RX_MAX_DATA     (0)
+#define BOOT_COM_RS232_RX_MAX_DATA     (129)
 #endif
 
 #ifndef BOOT_COM_MBRTU_TX_MAX_DATA
-#define BOOT_COM_MBRTU_TX_MAX_DATA      (0)
+#define BOOT_COM_MBRTU_TX_MAX_DATA     (129)
 #endif
 
 #ifndef BOOT_COM_MBRTU_RX_MAX_DATA
-#define BOOT_COM_MBRTU_RX_MAX_DATA      (0)
+#define BOOT_COM_MBRTU_RX_MAX_DATA     (129)
 #endif
 
 #ifndef BOOT_COM_USB_TX_MAX_DATA
-#define BOOT_COM_USB_TX_MAX_DATA       (0)
+#define BOOT_COM_USB_TX_MAX_DATA       (63)
 #endif
 
 #ifndef BOOT_COM_USB_RX_MAX_DATA
-#define BOOT_COM_USB_RX_MAX_DATA       (0)
+#define BOOT_COM_USB_RX_MAX_DATA       (63)
 #endif
 
 #ifndef BOOT_COM_NET_TX_MAX_DATA
-#define BOOT_COM_NET_TX_MAX_DATA       (0)
+#define BOOT_COM_NET_TX_MAX_DATA       (129)
 #endif
 
 #ifndef BOOT_COM_NET_RX_MAX_DATA
-#define BOOT_COM_NET_RX_MAX_DATA       (0)
+#define BOOT_COM_NET_RX_MAX_DATA       (129)
 #endif
 
 
@@ -562,6 +562,44 @@
 #if (BOOT_COP_HOOKS_ENABLE < 0) || (BOOT_COP_HOOKS_ENABLE > 1)
 #error "BOOT_COP_HOOKS_ENABLE must be 0 or 1"
 #endif
+
+
+/****************************************************************************************
+*   I N F O   T A B L E   C O N F I G U R A T I O N   C H E C K
+****************************************************************************************/
+#ifndef BOOT_INFO_TABLE_ENABLE
+#define BOOT_INFO_TABLE_ENABLE          (0)
+#endif
+
+#ifndef BOOT_INFO_TABLE_LEN
+#define BOOT_INFO_TABLE_LEN             (0)
+#endif
+
+#ifndef BOOT_INFO_TABLE_ADDR
+#define BOOT_INFO_TABLE_ADDR            (0)
+#endif
+
+#if (BOOT_INFO_TABLE_ENABLE < 0) || (BOOT_INFO_TABLE_ENABLE > 1)
+#error "BOOT_INFO_TABLE_ENABLE must be 0 or 1"
+#endif
+
+#if (BOOT_INFO_TABLE_ENABLE > 0)
+#if (BOOT_INFO_TABLE_LEN <= 0)
+#error "BOOT_INFO_TABLE_LEN must be > 0"
+#endif
+
+#if (BOOT_INFO_TABLE_LEN > 0xFFFF)
+#error "BOOT_INFO_TABLE_LEN must be <= 0xFFFF"
+#endif
+
+#if (BOOT_INFO_TABLE_ADDR < 0)
+#error "BOOT_INFO_TABLE_ADDR must be >= 0"
+#endif
+
+#if (BOOT_INFO_TABLE_ADDR > (0xFFFFFFFF - BOOT_INFO_TABLE_LEN))
+#error "BOOT_INFO_TABLE_ADDR must be <= (0xFFFFFFFF - BOOT_INFO_TABLE_LEN)"
+#endif
+#endif /* BOOT_INFO_TABLE_ENABLE > 0 */
 
 
 /****************************************************************************************

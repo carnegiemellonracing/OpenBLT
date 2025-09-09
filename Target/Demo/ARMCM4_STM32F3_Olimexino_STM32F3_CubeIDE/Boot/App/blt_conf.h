@@ -62,11 +62,9 @@
  * message identifier for sending data from the target to the host is configured with
  * BOOT_COM_CAN_TXMSG_ID. The one for receiving data from the host is configured with
  * BOOT_COM_CAN_RXMSG_ID. Note that an extended 29-bit CAN identifier is configured by
- * OR-ing with mask 0x80000000. The maximum amount of data bytes in a message for data
- * transmission and reception is set through BOOT_COM_CAN_TX_MAX_DATA and
- * BOOT_COM_CAN_RX_MAX_DATA, respectively. It is common for a microcontroller to have more
- * than 1 CAN controller on board. The zero-based BOOT_COM_CAN_CHANNEL_INDEX selects the
- * CAN controller channel.
+ * OR-ing with mask 0x80000000. It is common for a microcontroller to have more than 1
+ * CAN controller on board. The zero-based BOOT_COM_CAN_CHANNEL_INDEX selects the CAN
+ * controller channel.
  *
  */
 /** \brief Enable/disable CAN transport layer. */
@@ -75,46 +73,31 @@
 #define BOOT_COM_CAN_BAUDRATE           (500000)
 /** \brief Configure CAN message ID target->host. */
 #define BOOT_COM_CAN_TX_MSG_ID          (0x7E1 /*| 0x80000000*/)
-/** \brief Configure number of bytes in the target->host CAN message. */
-#define BOOT_COM_CAN_TX_MAX_DATA        (8)
 /** \brief Configure CAN message ID host->target. */
 #define BOOT_COM_CAN_RX_MSG_ID          (0x667 /*| 0x80000000*/)
-/** \brief Configure number of bytes in the host->target CAN message. */
-#define BOOT_COM_CAN_RX_MAX_DATA        (8)
 /** \brief Select the desired CAN peripheral as a zero based index. */
 #define BOOT_COM_CAN_CHANNEL_INDEX      (0)
 
 /* The RS232 communication interface is selected by setting the BOOT_COM_RS232_ENABLE
- * configurable to 1. Configurable BOOT_COM_RS232_BAUDRATE selects the communication speed
- * in bits/second. The maximum amount of data bytes in a message for data transmission
- * and reception is set through BOOT_COM_RS232_TX_MAX_DATA and BOOT_COM_RS232_RX_MAX_DATA,
- * respectively. It is common for a microcontroller to have more than 1 UART interface
- * on board. The zero-based BOOT_COM_RS232_CHANNEL_INDEX selects the UART interface.
+ * configurable to 1. Configurable BOOT_COM_RS232_BAUDRATE selects the communication
+ * speed in bits/second. It is common for a microcontroller to have more than 1 UART
+ * interface on board. The zero-based BOOT_COM_RS232_CHANNEL_INDEX selects the UART
+ * interface.
  *
  */
 /** \brief Enable/disable UART transport layer. */
 #define BOOT_COM_RS232_ENABLE            (1)
 /** \brief Configure the desired communication speed. */
 #define BOOT_COM_RS232_BAUDRATE          (57600)
-/** \brief Configure number of bytes in the target->host data packet. */
-#define BOOT_COM_RS232_TX_MAX_DATA       (129)
-/** \brief Configure number of bytes in the host->target data packet. */
-#define BOOT_COM_RS232_RX_MAX_DATA       (129)
 /** \brief Select the desired UART peripheral as a zero based index. */
 #define BOOT_COM_RS232_CHANNEL_INDEX     (2)
 
 /* The USB communication interface is selected by setting the BOOT_COM_USB_ENABLE
- * configurable to 1. The maximum amount of data bytes in a message for data transmission
- * and reception is set through BOOT_COM_USB_TX_MAX_DATA and BOOT_COM_USB_RX_MAX_DATA,
- * respectively.
+ * configurable to 1.
  *
  */
 /** \brief Enable/disable USB transport layer. */
 #define BOOT_COM_USB_ENABLE             (1)
-/** \brief Configure number of bytes in the target->host data packet. */
-#define BOOT_COM_USB_TX_MAX_DATA        (63)
-/** \brief Configure number of bytes in the host->target data packet. */
-#define BOOT_COM_USB_RX_MAX_DATA        (63)
 
 
 /****************************************************************************************
@@ -209,6 +192,48 @@
  */
 /** \brief Enable/disable the hook functions for controlling the watchdog. */
 #define BOOT_COP_HOOKS_ENABLE           (1)
+
+
+/****************************************************************************************
+*   I N F O   T A B L E   C O N F I G U R A T I O N
+****************************************************************************************/
+/* An info table is a constant struct that you add to your own firmware at a fixed
+ * location in non-volatile memory. You can decide yourself where and what contents you
+ * add to this table. For example: product type, firmware version, hardware revision,
+ * serial number, etc.
+ * With the configuration macros BOOT_INFO_TABLE_ADDR and BOOT_INFO_TABLE_LEN you
+ * inform the bootloader where in your firmware it can expect the info table and how
+ * long the table is in bytes.
+ * You enable the info table feature by setting BOOT_INFO_TABLE_ENABLE to 1. When
+ * enabled, the info table is extracted from the selected firmware file at the start of
+ * the firmware update, and copied to an internal RAM buffer in the bootloader.
+ * Once present in this internal RAM buffer, the bootloader calls the hook-function
+ * InfoTableCheckHook(). Inside this hook-function, you can compare the contents of the
+ * info table currently programmed in non-volatile memory (if any) to the contents of
+ * the info table that was extracted from the firmware file of the to-be-programmed
+ * firmware. Based on the results of this comparison, you can give a return value
+ * from the hook-function of BLT_TRUE if the firmware update is allowed to proceed or
+ * BLT_FALSE if the firmware update should be aborted.
+ * With the help of this info table feature you can therefore better control which
+ * firmware is allowed to be programmed. This can for example be used to bypass problems
+ * where the firmware file for a different product or incompatible hardware revision
+ * was accidentally selected.
+ * Note that this is a convenience feature and not a security feature. The seed/key
+ * mechanism is better suited as a security feature to control firmware update access
+ * priveleges.
+ */
+/** \brief Enable (1) or disable (0) the info table feature. */
+#define BOOT_INFO_TABLE_ENABLE         (1)
+
+/** \brief Configure the length of your firmware's info table in bytes. */
+#define BOOT_INFO_TABLE_LEN            (12)
+
+/** \brief Configure the fixed location of your firmware's info table. This example
+ *         assumes the info table is located at the start of the firmware, right after
+ *         the "boot block". The "boot block" is defined by the flash driver as the
+ *         first FLASH_WRITE_BLOCK_SIZE bytes at the start of the user program.
+ */
+#define BOOT_INFO_TABLE_ADDR           (0x0800A200)
 
 
 /****************************************************************************************

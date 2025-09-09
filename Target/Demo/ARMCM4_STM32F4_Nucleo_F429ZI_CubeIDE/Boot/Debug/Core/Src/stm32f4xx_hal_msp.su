@@ -1,0 +1,6 @@
+../Core/Src/stm32f4xx_hal_msp.c:64:6:HAL_MspInit	8	static
+../Core/Src/stm32f4xx_hal_msp.c:87:6:HAL_CAN_MspInit	40	static
+../Core/Src/stm32f4xx_hal_msp.c:123:6:HAL_CAN_MspDeInit	0	static
+../Core/Src/stm32f4xx_hal_msp.c:261:6:HAL_PCD_MspInit	48	static
+../Core/Src/stm32f4xx_hal_msp.c:297:6:HAL_PCD_MspDeInit	0	static
+../Core/Src/stm32f4xx_hal_msp.c:324:6:HAL_MspDeInit	8	static

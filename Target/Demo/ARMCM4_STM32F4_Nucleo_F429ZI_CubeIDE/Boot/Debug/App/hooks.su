@@ -1,0 +1,5 @@
+../App/hooks.c:47:6:BackDoorInitHook	0	static
+../App/hooks.c:57:10:BackDoorEntryHook	0	static
+../App/hooks.c:79:10:CpuUserProgramStartHook	8	static
+../App/hooks.c:114:6:CopInitHook	0	static
+../App/hooks.c:131:6:CopServiceHook	0	static

@@ -170,30 +170,30 @@ void CanInit(void)
    */
   ASSERT_CT((BOOT_COM_CAN_CHANNEL_INDEX == 0 || BOOT_COM_CAN_CHANNEL_INDEX == 1));
   /* obtain bittiming configuration information. */
-  if (CanGetSpeedConfig(BOOT_COM_CAN_BAUDRATE/1000, &prescaler, &tseg1, &tseg2) == BLT_FALSE)
-  {
-    /* Incorrect configuration. The specified baudrate is not supported for the given
-     * clock configuration. Verify the following settings in blt_conf.h:
-     *   - BOOT_COM_CAN_BAUDRATE
-     *   - BOOT_CPU_XTAL_SPEED_KHZ
-     *   - BOOT_CPU_SYSTEM_SPEED_KHZ
-     */
-    ASSERT_RT(BLT_FALSE);
-  }
+//  if (CanGetSpeedConfig(BOOT_COM_CAN_BAUDRATE/1000, &prescaler, &tseg1, &tseg2) == BLT_FALSE)
+//  {
+//    /* Incorrect configuration. The specified baudrate is not supported for the given
+//     * clock configuration. Verify the following settings in blt_conf.h:
+//     *   - BOOT_COM_CAN_BAUDRATE
+//     *   - BOOT_CPU_XTAL_SPEED_KHZ
+//     *   - BOOT_CPU_SYSTEM_SPEED_KHZ
+//     */
+//    ASSERT_RT(BLT_FALSE);
+//  }
 
   /* set the CAN controller configuration. */
   canHandle.Instance = CAN_CHANNEL;
   canHandle.Init.TimeTriggeredMode = DISABLE;
-  canHandle.Init.AutoBusOff = DISABLE;
+  canHandle.Init.AutoBusOff = ENABLE;
   canHandle.Init.AutoWakeUp = DISABLE;
   canHandle.Init.AutoRetransmission = ENABLE;
   canHandle.Init.ReceiveFifoLocked = DISABLE;
   canHandle.Init.TransmitFifoPriority = DISABLE;
   canHandle.Init.Mode = CAN_MODE_NORMAL;
-  canHandle.Init.SyncJumpWidth = CAN_SJW_1TQ;
-  canHandle.Init.TimeSeg1 = ((blt_int32u)tseg1 - 1) << CAN_BTR_TS1_Pos;
-  canHandle.Init.TimeSeg2 = ((blt_int32u)tseg2 - 1) << CAN_BTR_TS2_Pos;
-  canHandle.Init.Prescaler = prescaler;
+  canHandle.Init.SyncJumpWidth = CAN_SJW_2TQ;
+  canHandle.Init.TimeSeg1 = CAN_BS1_6TQ;
+  canHandle.Init.TimeSeg2 = CAN_BS2_1TQ;
+  canHandle.Init.Prescaler = 0;
   /* initialize the CAN controller. this only fails if the CAN controller hardware is
    * faulty. no need to evaluate the return value as there is nothing we can do about
    * a faulty CAN controller.

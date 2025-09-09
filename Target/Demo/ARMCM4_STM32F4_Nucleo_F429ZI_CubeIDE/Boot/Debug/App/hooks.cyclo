@@ -1,0 +1,5 @@
+../App/hooks.c:47:6:BackDoorInitHook	1
+../App/hooks.c:57:10:BackDoorEntryHook	1
+../App/hooks.c:79:10:CpuUserProgramStartHook	2
+../App/hooks.c:114:6:CopInitHook	1
+../App/hooks.c:131:6:CopServiceHook	1

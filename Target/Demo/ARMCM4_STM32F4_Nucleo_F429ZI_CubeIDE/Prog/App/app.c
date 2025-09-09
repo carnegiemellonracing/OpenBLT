@@ -47,7 +47,6 @@ void AppInit(void)
   /* Initialize the shared parameters module */
   SharedParamsInit();
   /* initialize the network application */
-  NetInit();
   /* initialize the bootloader interface */
   BootComInit();
   /* the shared parameter at index 0 is used as a boolean flag to indicate if the
@@ -69,7 +68,6 @@ void AppTask(void)
   /* Toggle LED with a fixed frequency. */
   LedToggle();
   /* run the network task */
-  NetTask();
   /* check for bootloader activation request */
   BootComCheckActivationRequest();
 } /*** end of AppTask ***/

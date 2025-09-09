@@ -1,0 +1,5 @@
+../App/shared_params.c:276:17:SharedParamsCalculateChecksum	2
+../App/shared_params.c:219:13:SharedParamsValidateBuffer	2
+../App/shared_params.c:131:6:SharedParamsInit	2
+../App/shared_params.c:167:6:SharedParamsReadByIndex	4
+../App/shared_params.c:193:6:SharedParamsWriteByIndex	3

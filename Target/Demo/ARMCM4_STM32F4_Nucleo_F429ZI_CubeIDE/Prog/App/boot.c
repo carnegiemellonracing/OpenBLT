@@ -380,15 +380,17 @@ static void BootComCanInit(void)
   /* set the CAN controller configuration. */
   canHandle.Instance = CAN1;
   canHandle.Init.TimeTriggeredMode = DISABLE;
-  canHandle.Init.AutoBusOff = DISABLE;
+  canHandle.Init.AutoBusOff = ENABLE;
   canHandle.Init.AutoWakeUp = DISABLE;
   canHandle.Init.AutoRetransmission = ENABLE;
   canHandle.Init.ReceiveFifoLocked = DISABLE;
   canHandle.Init.TransmitFifoPriority = DISABLE;
   canHandle.Init.Mode = CAN_MODE_NORMAL;
-  canHandle.Init.SyncJumpWidth = CAN_SJW_1TQ;
-  canHandle.Init.TimeSeg1 = ((unsigned long)tseg1 - 1) << CAN_BTR_TS1_Pos;
-  canHandle.Init.TimeSeg2 = ((unsigned long)tseg2 - 1) << CAN_BTR_TS2_Pos;
+  canHandle.Init.SyncJumpWidth = CAN_SJW_2TQ;
+  // canHandle.Init.TimeSeg1 = ((unsigned long)tseg1 - 1) << CAN_BTR_TS1_Pos;
+  canHandle.Init.TimeSeg1 = CAN_BS1_6TQ;
+  // canHandle.Init.TimeSeg2 = ((unsigned long)tseg2 - 1) << CAN_BTR_TS2_Pos;
+  canHandle.Init.TimeSeg2 = CAN_BS2_1TQ;
   canHandle.Init.Prescaler = prescaler;
   /* initialize the CAN controller. this only fails if the CAN controller hardware is
    * faulty. no need to evaluate the return value as there is nothing we can do about

@@ -1,0 +1,6 @@
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/xcp.c:452:13:XcpSetCtoError	1
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/xcp.c:468:19:XcpGetOrderedLong	1
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/xcp.c:155:6:XcpInit	1
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/xcp.c:172:10:XcpIsConnected	1
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/xcp.c:188:6:XcpPacketTransmitted	1
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/xcp.c:202:6:XcpPacketReceived	31

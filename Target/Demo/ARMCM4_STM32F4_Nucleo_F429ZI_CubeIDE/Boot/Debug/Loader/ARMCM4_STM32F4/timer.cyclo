@@ -1,0 +1,5 @@
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/timer.c:69:6:TimerInit	1
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/timer.c:109:6:TimerReset	1
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/timer.c:130:6:TimerUpdate	2
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/timer.c:162:12:TimerGet	1
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/timer.c:183:10:HAL_GetTick	1

@@ -1,0 +1,4 @@
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/cpu.c:58:6:CpuInit	0	static
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/cpu.c:75:6:CpuStartUserProgram	8	static
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/cpu.c:150:6:CpuMemCopy	24	static
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/cpu.c:177:6:CpuMemSet	16	static

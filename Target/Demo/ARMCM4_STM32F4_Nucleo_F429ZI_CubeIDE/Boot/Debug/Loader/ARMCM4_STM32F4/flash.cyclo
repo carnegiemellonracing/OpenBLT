@@ -1,0 +1,11 @@
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:803:18:FlashGetSector	4
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:611:17:FlashWriteBlock	4
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:488:25:FlashSwitchBlock	5
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:540:17:FlashAddToBlock	7
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:227:6:FlashInit	1
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:245:10:FlashWrite	5
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:283:10:FlashErase	15
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:316:10:FlashWriteChecksum	2
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:385:10:FlashVerifyChecksum	1
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:415:10:FlashDone	4
+C:/Users/CMR/Documents/GitHub/openblt/Target/Source/ARMCM4_STM32F4/flash.c:445:10:FlashGetUserProgBaseAddress	1

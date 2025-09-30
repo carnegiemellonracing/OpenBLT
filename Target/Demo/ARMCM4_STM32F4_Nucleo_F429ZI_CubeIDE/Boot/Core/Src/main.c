@@ -99,6 +99,7 @@ int main(void)
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
   MX_USART3_UART_Init();
+  MX_CAN1_Init();
   /* USER CODE BEGIN 2 */
   /* Initialize the bootloader application. */
   AppInit();
@@ -374,14 +375,23 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
-  GPIO_InitTypeDef pinConfig = {
-	  .Pin = 13,
+  GPIO_InitTypeDef pinConfig1 = {
+	  .Pin = 12,
 	  .Mode = GPIO_MODE_AF_PP,
 	  .Pull = GPIO_NOPULL,
 	  .Speed = GPIO_SPEED_FREQ_VERY_HIGH,
-	  .Alternate = cmr_canGPIOAF(instance, rxPort)
+	  .Alternate = GPIO_AF9_CAN2
   };
-  HAL_GPIO_Init(rxPort, &pinConfig);
+  HAL_GPIO_Init(GPIOB, &pinConfig1);
+
+  GPIO_InitTypeDef pinConfig2 = {
+  	  .Pin = 13,
+  	  .Mode = GPIO_MODE_AF_PP,
+  	  .Pull = GPIO_NOPULL,
+  	  .Speed = GPIO_SPEED_FREQ_VERY_HIGH,
+  	  .Alternate = GPIO_AF9_CAN2
+    };
+    HAL_GPIO_Init(GPIOB, &pinConfig2);
 
 /* USER CODE BEGIN MX_GPIO_Init_2 */
 /* USER CODE END MX_GPIO_Init_2 */

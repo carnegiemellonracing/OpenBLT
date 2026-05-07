@@ -52,10 +52,10 @@
  *         for major-, minor-, and patch-version. Version 1.05.12 would for example be
  *         10512.
  */
-#define BLT_VERSION_NUMBER   (10400u)
+#define BLT_VERSION_NUMBER   (10500u)
 
 /** \brief The version number of the library as a null-terminated string. */
-#define BLT_VERSION_STRING   "1.04.00"
+#define BLT_VERSION_STRING   "1.05.00"
 
 
 /****************************************************************************************
@@ -200,6 +200,7 @@ LIBOPENBLT_EXPORT void BltSessionInit(uint32_t sessionType,
           xcpTpCanSettings.transmitId = bltTransportSettingsXcpV10CanPtr->transmitId;
           xcpTpCanSettings.receiveId = bltTransportSettingsXcpV10CanPtr->receiveId;
           xcpTpCanSettings.useExtended = (bltTransportSettingsXcpV10CanPtr->useExtended != 0);
+          xcpTpCanSettings.brsBaudrate = bltTransportSettingsXcpV10CanPtr->brsBaudrate;
           /* Store transport layer settings in the XCP loader settings. */
           xcpLoaderSettings.transportSettings = &xcpTpCanSettings;
           /* Link the transport layer to the XCP loader settings. */

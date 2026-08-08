@@ -1,3 +1,13 @@
+# CMR OpenBlt
+
+This is a fork of version 01.21.01 openblt bootloader with the following changes:
+
+- Remove Demos and non-f413 targets to reduce clone footprint
+- Modify macro support to allow function calls for CAN_ID
+
+
+---
+
 # OpenBLT Bootloader
 
 OpenBLT is an open source bootloader for STM32, XMC, HCS12 and other microcontroller targets.

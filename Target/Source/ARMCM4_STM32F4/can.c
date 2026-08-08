@@ -50,6 +50,9 @@
 #elif (BOOT_COM_CAN_CHANNEL_INDEX == 1)
 /** \brief Set CAN base address to CAN2. */
 #define CAN_CHANNEL   CAN2
+#elif (BOOT_COM_CAN_CHANNEL_INDEX == 2)
+/** \brief Set CAN base address to CAN3. */
+#define CAN_CHANNEL   CAN3
 #endif
 
 
@@ -165,10 +168,10 @@ void CanInit(void)
   CAN_FilterTypeDef filterConfig;
   blt_int32u rxMsgId = BOOT_COM_CAN_RX_MSG_ID;
   blt_int32u rxFilterId, rxFilterMask;
-  /* the current implementation supports CAN1 and 2. throw an assertion error in case a
+  /* the current implementation supports CAN1, CAN2, and CAN3. throw an assertion error in case a
    * different CAN channel is configured.
    */
-  ASSERT_CT((BOOT_COM_CAN_CHANNEL_INDEX == 0 || BOOT_COM_CAN_CHANNEL_INDEX == 1));
+  ASSERT_CT((BOOT_COM_CAN_CHANNEL_INDEX == 0 || BOOT_COM_CAN_CHANNEL_INDEX == 1 || BOOT_COM_CAN_CHANNEL_INDEX == 2));
   /* obtain bittiming configuration information. */
   if (CanGetSpeedConfig(BOOT_COM_CAN_BAUDRATE/1000, &prescaler, &tseg1, &tseg2) == BLT_FALSE)
   {
@@ -217,10 +220,10 @@ void CanInit(void)
   /* configure the reception filter. note that the implementation of this function
    * always returns HAL_OK, so no need to evaluate the return value.
    */
-#if (BOOT_COM_CAN_CHANNEL_INDEX == 0)
+#if (BOOT_COM_CAN_CHANNEL_INDEX == 0 || BOOT_COM_CAN_CHANNEL_INDEX == 2)
   /* filter 0 is the first filter assigned to the bxCAN master (CAN1) */
   filterConfig.FilterBank = 0;
-#else
+#elif (BOOT_COM_CAN_CHANNEL_INDEX == 1)
   /* filter 14 is the first filter assigned to the bxCAN slave (CAN2) */
   filterConfig.FilterBank = 14;
 #endif

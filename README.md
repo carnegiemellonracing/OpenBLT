@@ -3,7 +3,7 @@
 This is a fork of version 01.21.01 openblt bootloader with the following changes:
 
 - Remove Demos and non-f413 targets to reduce clone footprint
-- Modify macro support to allow function calls for CAN_ID
+- Modify can support to allow CAN3 and functions in CAN_ID macros
 
 
 ---

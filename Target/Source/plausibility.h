@@ -186,14 +186,6 @@
 #error "BOOT_COM_CAN_CHANNEL_INDEX is missing in blt_conf.h"
 #endif
 
-#if (BOOT_COM_CAN_CHANNEL_INDEX < 0)
-#error "BOOT_COM_CAN_CHANNEL_INDEX must be >= 0"
-#endif
-
-#if (BOOT_COM_CAN_FD_ENABLE < 0) || (BOOT_COM_CAN_FD_ENABLE > 1)
-#error "BOOT_COM_CAN_FD_ENABLE must be 0 (disabled) or 1 (enabled)"
-#endif
-
 /* This one is optional and only needed to use the bitrate switch feature. */
 #ifndef BOOT_COM_CAN_FD_BRS_BAUDRATE
 #define BOOT_COM_CAN_FD_BRS_BAUDRATE  (0)

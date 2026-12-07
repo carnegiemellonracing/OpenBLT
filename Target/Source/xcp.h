@@ -209,6 +209,15 @@
 #define XCP_CMD_PROGRAM_PREPARE     (0xcc)
 /** \brief PROGRAM_MAX command code. */
 #define XCP_CMD_PROGRAM_MAX         (0xc9)
+/** \brief PROGRAM_NEXT command code. */
+#define XCP_CMD_PROGRAM_NEXT        (0xca)
+
+/** \brief Largest PROGRAM block in master block mode (PROGRAM followed by PROGRAM_NEXT
+ *         packets), in bytes. The block is buffered in RAM and programmed once complete.
+ */
+#ifndef XCP_PROGRAM_BLOCK_MAX
+#define XCP_PROGRAM_BLOCK_MAX       (255u)
+#endif
 
 /* XCP USER sub command codes */
 /** \brief XCP CMD USER sub command code of the info table feature. */

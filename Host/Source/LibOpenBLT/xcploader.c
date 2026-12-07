@@ -39,6 +39,7 @@
 #include "xcploader.h"                      /* XCP loader module                       */
 #include "xcpprotect.h"                     /* XCP protection module                   */
 #include "firmware.h"                       /* Firmware data module                    */
+#include "util.h"                           /* Utility module                          */
 
 
 /****************************************************************************************
@@ -57,6 +58,10 @@
 #define XCPLOADER_CMD_PROGRAM         (0xD0u)    /**< XCP program command code.        */
 #define XCPLOADER_CMD_PROGRAM_RESET   (0xCFu)    /**< XCP program reset command code.  */
 #define XCPLOADER_CMD_PROGRAM_MAX     (0xC9u)    /**< XCP program max command code.    */
+#define XCPLOADER_CMD_PROGRAM_NEXT    (0xCAu)    /**< XCP program next command code.   */
+
+/** \brief Largest block in master block mode: PROGRAM's length field is one byte. */
+#define XCPLOADER_PROGRAM_BLOCK_MAX   (255u)
 
 /* XCP response packet IDs as defined by the protocol. */
 #define XCPLOADER_CMD_PID_RES         (0xFFu)    /**< positive response                */
@@ -106,6 +111,7 @@ static bool XcpLoaderSendCmdProgramStart(void);
 static bool XcpLoaderSendCmdProgramReset(void);
 static bool XcpLoaderSendCmdProgram(uint8_t length, uint8_t const * data);
 static bool XcpLoaderSendCmdProgramMax(uint8_t const * data);
+static bool XcpLoaderSendCmdProgramBlock(uint8_t length, uint8_t const * data);
 static bool XcpLoaderSendCmdProgramClear(uint32_t length);
 /* XCP USER command functions related to the info table check customization. */
 static bool XcpLoaderSendCmdItCidGetInfo(uint32_t * tableAddress, uint16_t * tableLen);
@@ -153,6 +159,12 @@ static uint8_t xcpMaxProgCto;
 /** \brief The max number of bytes in the data transmit object (slave->master). */
 static uint16_t xcpMaxDto;
 
+/** \brief Master block mode programming: off once the slave turned out not to support
+ *         it, confirmed once a block succeeded.
+ */
+static bool xcpBlockModeOff;
+static bool xcpBlockModeConfirmed;
+
 
 /***********************************************************************************//**
 ** \brief     Obtains a pointer to the protocol structure, so that it can be linked to 
@@ -181,6 +193,8 @@ static void XcpLoaderInit(void const * settings)
   xcpMaxCto = 0;
   xcpMaxProgCto = 0;
   xcpMaxDto = 0;
+  xcpBlockModeOff = false;
+  xcpBlockModeConfirmed = false;
 
   /* Reset the XCP session layer settings. */
   xcpSettings.timeoutT1 = 1000;
@@ -570,8 +584,43 @@ static bool XcpLoaderWriteData(uint32_t address, uint32_t len, uint8_t const * d
     {
       while (len > 0)
       {
-        /* Set the current write length to make optimal use of the available packet 
-         * data. 
+        /* Master block mode: one response per block instead of per packet. Only with
+         * classic CAN sized packets, where the round trips are what limits the speed.
+         */
+        if ( (!xcpBlockModeOff) && (xcpMaxProgCto <= 8u) && (len > (xcpMaxProgCto - 1u)) )
+        {
+          currentWriteCnt = (len > XCPLOADER_PROGRAM_BLOCK_MAX) ?
+                            XCPLOADER_PROGRAM_BLOCK_MAX : (uint8_t)len;
+          if (XcpLoaderSendCmdProgramBlock(currentWriteCnt, &data[bufferOffset]))
+          {
+            xcpBlockModeConfirmed = true;
+          }
+          else if (!xcpBlockModeConfirmed)
+          {
+            /* Most likely a bootloader without master block mode, which rejects it
+             * without programming anything. Continue without it at the same address,
+             * once its error responses are out of the way.
+             */
+            xcpBlockModeOff = true;
+            UtilTimeDelayMs(50);
+            if (!XcpLoaderSendCmdSetMta(address + bufferOffset))
+            {
+              result = false;
+              break;
+            }
+            continue;
+          }
+          else
+          {
+            result = false;
+            break;
+          }
+          len -= currentWriteCnt;
+          bufferOffset += currentWriteCnt;
+          continue;
+        }
+        /* Set the current write length to make optimal use of the available packet
+         * data.
          */
         currentWriteCnt = len % (xcpMaxProgCto - 1u);
         if (currentWriteCnt == 0)
@@ -1640,6 +1689,51 @@ static bool XcpLoaderSendCmdProgramMax(uint8_t const * data)
   /* Give the result back to the caller. */
   return result;
 } /*** end of XcpLoaderSendCmdProgramMax ***/
+
+
+/************************************************************************************//**
+** \brief     Programs a block in master block mode: a PROGRAM packet with the block
+**            length, followed by PROGRAM_NEXT packets with the rest of the data. Only
+**            the last packet gets a response from the slave.
+** \param     length Number of bytes in the block.
+** \param     data Pointer to the block data.
+** \return    True if successful, false otherwise.
+**
+****************************************************************************************/
+static bool XcpLoaderSendCmdProgramBlock(uint8_t length, uint8_t const * data)
+{
+  tXcpTransportPacket cmdPacket;
+  tXcpTransportPacket resPacket;
+  uint8_t const chunkMax = (uint8_t)(xcpMaxProgCto - 2u);
+  uint8_t sent = 0;
+
+  resPacket.len = 0;
+  while (sent < length)
+  {
+    uint8_t remaining = (uint8_t)(length - sent);
+    uint8_t chunk = (remaining < chunkMax) ? remaining : chunkMax;
+
+    cmdPacket.data[0] = (sent == 0) ? XCPLOADER_CMD_PROGRAM : XCPLOADER_CMD_PROGRAM_NEXT;
+    cmdPacket.data[1] = remaining;
+    memcpy(&cmdPacket.data[2], &data[sent], chunk);
+    cmdPacket.len = (uint8_t)(chunk + 2u);
+    sent += chunk;
+
+    if (sent < length)
+    {
+      /* No response expected: a zero timeout only transmits the packet. A packet that
+       * got lost still shows up as an error in the response to the last one.
+       */
+      (void)xcpSettings.transport->SendPacket(&cmdPacket, &resPacket, 0);
+    }
+    else if (!xcpSettings.transport->SendPacket(&cmdPacket, &resPacket,
+                                                xcpSettings.timeoutT5))
+    {
+      return false;
+    }
+  }
+  return (resPacket.len == 1) && (resPacket.data[0] == XCPLOADER_CMD_PID_RES);
+} /*** end of XcpLoaderSendCmdProgramBlock ***/
 
 
 /************************************************************************************//**

@@ -95,6 +95,7 @@ static void XcpCmdGetCalPage(blt_int8u *data);
 #if (XCP_RES_PROGRAMMING_EN == 1)
 static void XcpCmdProgramMax(blt_int8u *data);
 static void XcpCmdProgram(blt_int8u *data);
+static void XcpCmdProgramNext(blt_int8u *data);
 static void XcpCmdProgramStart(blt_int8u *data);
 static void XcpCmdProgramClear(blt_int8u *data);
 static void XcpCmdProgramReset(blt_int8u *data);
@@ -155,6 +156,16 @@ static const blt_int8s xcpStationId[] = XCP_STATION_ID_STRING;
 ****************************************************************************************/
 /** \brief Local variable for storing XCP internal module info. */
 static tXcpInfo xcpInfo;
+
+#if (XCP_RES_PROGRAMMING_EN == 1)
+/** \brief Block being received in master block mode. len is 0 when there is none. */
+static struct
+{
+  blt_int8u data[XCP_PROGRAM_BLOCK_MAX];
+  blt_int8u len;
+  blt_int8u received;
+} xcpBlock;
+#endif
 
 
 /************************************************************************************//**
@@ -235,6 +246,13 @@ void XcpPacketReceived(blt_int8u *data, blt_int8u len)
   /* only continue if connected */
   else if (xcpInfo.connected == 1)
   {
+#if (XCP_RES_PROGRAMMING_EN == 1)
+    /* any other command cancels a master block mode transfer in progress */
+    if (data[0] != XCP_CMD_PROGRAM_NEXT)
+    {
+      xcpBlock.len = 0;
+    }
+#endif
     switch (data[0])
     {
       case XCP_CMD_UPLOAD:
@@ -275,6 +293,9 @@ void XcpPacketReceived(blt_int8u *data, blt_int8u len)
         break;
       case XCP_CMD_PROGRAM:
         XcpCmdProgram(data);
+        break;
+      case XCP_CMD_PROGRAM_NEXT:
+        XcpCmdProgramNext(data);
         break;
       case XCP_CMD_PROGRAM_START:
         XcpCmdProgramStart(data);
@@ -1370,11 +1391,23 @@ static void XcpCmdProgram(blt_int8u *data)
   }
 #endif
 
-  /* validate length of download request */
+  /* more data than fits in this packet? then this starts a master block mode transfer.
+   * the rest follows in PROGRAM_NEXT packets, without a response per packet.
+   */
   if (data[1] > (XCP_CTO_PACKET_LEN-2))
   {
-    /* requested data length is too long */
-    XcpSetCtoError(XCP_ERR_OUT_OF_RANGE);
+#if (XCP_PROGRAM_BLOCK_MAX < 255u)
+    if (data[1] > XCP_PROGRAM_BLOCK_MAX)
+    {
+      /* requested data length is too long */
+      XcpSetCtoError(XCP_ERR_OUT_OF_RANGE);
+      return;
+    }
+#endif
+    xcpBlock.len = data[1];
+    xcpBlock.received = (blt_int8u)(XCP_CTO_PACKET_LEN-2);
+    CpuMemCopy((blt_addr)xcpBlock.data, (blt_addr)&data[2], xcpBlock.received);
+    xcpInfo.ctoLen = 0;
     return;
   }
 
@@ -1406,6 +1439,54 @@ static void XcpCmdProgram(blt_int8u *data)
   /* post increment the mta */
   xcpInfo.mta += data[1];
 } /*** end of XcpCmdProgram ***/
+
+
+/************************************************************************************//**
+** \brief     XCP command processor function which handles the PROGRAM_NEXT command as
+**            defined by the protocol. Collects the rest of a block started by PROGRAM
+**            and programs it once complete, with a response only at the end.
+** \param     data Pointer to a byte buffer with the packet data.
+** \return    none
+**
+****************************************************************************************/
+static void XcpCmdProgramNext(blt_int8u *data)
+{
+  blt_int8u remaining = (blt_int8u)(xcpBlock.len - xcpBlock.received);
+  blt_int8u count = (blt_int8u)(XCP_CTO_PACKET_LEN-2);
+  blt_int8u len = xcpBlock.len;
+
+  /* data[1] is the number of bytes still to come, this packet's included */
+  if ((len == 0) || (data[1] != remaining))
+  {
+    xcpBlock.len = 0;
+    XcpSetCtoError(XCP_ERR_SEQUENCE);
+    return;
+  }
+  if (count > remaining)
+  {
+    count = remaining;
+  }
+  CpuMemCopy((blt_addr)&xcpBlock.data[xcpBlock.received], (blt_addr)&data[2], count);
+  xcpBlock.received += count;
+
+  /* no response until the block is complete */
+  xcpInfo.ctoLen = 0;
+  if (xcpBlock.received < len)
+  {
+    return;
+  }
+
+  /* program the block and post increment the mta */
+  xcpBlock.len = 0;
+  if (NvmWrite((blt_addr)xcpInfo.mta, len, xcpBlock.data) == BLT_FALSE)
+  {
+    XcpSetCtoError(XCP_ERR_GENERIC);
+    return;
+  }
+  xcpInfo.mta += len;
+  xcpInfo.ctoData[0] = XCP_PID_RES;
+  xcpInfo.ctoLen = 1;
+} /*** end of XcpCmdProgramNext ***/
 
 
 /************************************************************************************//**

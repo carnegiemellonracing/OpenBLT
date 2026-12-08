@@ -69,6 +69,7 @@
 
 /* XCP error codes as definded by the protocol. */
 #define XCPLOADER_ERR_CMD_UNKNOWN     (0x20u)    /**< unknown or not implemented cmd.  */
+#define XCPLOADER_ERR_OUT_OF_RANGE    (0x22u)    /**< command parameter out of range.  */
 
 /** \brief Number of retries to connect to the XCP slave. */
 #define XCPLOADER_CONNECT_RETRIES     (5u)
@@ -111,7 +112,8 @@ static bool XcpLoaderSendCmdProgramStart(void);
 static bool XcpLoaderSendCmdProgramReset(void);
 static bool XcpLoaderSendCmdProgram(uint8_t length, uint8_t const * data);
 static bool XcpLoaderSendCmdProgramMax(uint8_t const * data);
-static bool XcpLoaderSendCmdProgramBlock(uint8_t length, uint8_t const * data);
+static bool XcpLoaderSendCmdProgramBlock(uint8_t length, uint8_t const * data,
+                                         bool * unsupported);
 static bool XcpLoaderSendCmdProgramClear(uint32_t length);
 /* XCP USER command functions related to the info table check customization. */
 static bool XcpLoaderSendCmdItCidGetInfo(uint32_t * tableAddress, uint16_t * tableLen);
@@ -159,11 +161,10 @@ static uint8_t xcpMaxProgCto;
 /** \brief The max number of bytes in the data transmit object (slave->master). */
 static uint16_t xcpMaxDto;
 
-/** \brief Master block mode programming: off once the slave turned out not to support
- *         it, confirmed once a block succeeded.
+/** \brief Master block mode programming is off once the slave turned out not to
+ *         support it.
  */
 static bool xcpBlockModeOff;
-static bool xcpBlockModeConfirmed;
 
 
 /***********************************************************************************//**
@@ -194,7 +195,6 @@ static void XcpLoaderInit(void const * settings)
   xcpMaxProgCto = 0;
   xcpMaxDto = 0;
   xcpBlockModeOff = false;
-  xcpBlockModeConfirmed = false;
 
   /* Reset the XCP session layer settings. */
   xcpSettings.timeoutT1 = 1000;
@@ -591,15 +591,17 @@ static bool XcpLoaderWriteData(uint32_t address, uint32_t len, uint8_t const * d
         {
           currentWriteCnt = (len > XCPLOADER_PROGRAM_BLOCK_MAX) ?
                             XCPLOADER_PROGRAM_BLOCK_MAX : (uint8_t)len;
-          if (XcpLoaderSendCmdProgramBlock(currentWriteCnt, &data[bufferOffset]))
+          bool unsupported = false;
+          if (XcpLoaderSendCmdProgramBlock(currentWriteCnt, &data[bufferOffset],
+                                           &unsupported))
           {
-            xcpBlockModeConfirmed = true;
+            /* Block programmed. */
           }
-          else if (!xcpBlockModeConfirmed)
+          else if (unsupported)
           {
-            /* Most likely a bootloader without master block mode, which rejects it
-             * without programming anything. Continue without it at the same address,
-             * once its error responses are out of the way.
+            /* A bootloader without master block mode (or with smaller blocks), which
+             * rejects it without programming anything. Continue without it at the same
+             * address, once its error responses are out of the way.
              */
             xcpBlockModeOff = true;
             UtilTimeDelayMs(50);
@@ -1697,10 +1699,13 @@ static bool XcpLoaderSendCmdProgramMax(uint8_t const * data)
 **            the last packet gets a response from the slave.
 ** \param     length Number of bytes in the block.
 ** \param     data Pointer to the block data.
+** \param     unsupported Set to true if the slave rejected master block mode. Any other
+**            error, such as ERR_SEQUENCE after a lost packet, is a real failure.
 ** \return    True if successful, false otherwise.
 **
 ****************************************************************************************/
-static bool XcpLoaderSendCmdProgramBlock(uint8_t length, uint8_t const * data)
+static bool XcpLoaderSendCmdProgramBlock(uint8_t length, uint8_t const * data,
+                                         bool * unsupported)
 {
   tXcpTransportPacket cmdPacket;
   tXcpTransportPacket resPacket;
@@ -1732,6 +1737,12 @@ static bool XcpLoaderSendCmdProgramBlock(uint8_t length, uint8_t const * data)
       return false;
     }
   }
+  /* A slave without master block mode rejects the long PROGRAM as out of range and
+   * PROGRAM_NEXT as unknown.
+   */
+  *unsupported = (resPacket.len >= 2) && (resPacket.data[0] == XCPLOADER_CMD_PID_ERR) &&
+                 ((resPacket.data[1] == XCPLOADER_ERR_OUT_OF_RANGE) ||
+                  (resPacket.data[1] == XCPLOADER_ERR_CMD_UNKNOWN));
   return (resPacket.len == 1) && (resPacket.data[0] == XCPLOADER_CMD_PID_RES);
 } /*** end of XcpLoaderSendCmdProgramBlock ***/
 

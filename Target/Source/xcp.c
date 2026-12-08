@@ -1458,8 +1458,11 @@ static void XcpCmdProgramNext(blt_int8u *data)
   /* data[1] is the number of bytes still to come, this packet's included */
   if ((len == 0) || (data[1] != remaining))
   {
+    /* lost packet. the response tells the master how many bytes were still expected */
     xcpBlock.len = 0;
     XcpSetCtoError(XCP_ERR_SEQUENCE);
+    xcpInfo.ctoData[2] = (len == 0) ? 0 : remaining;
+    xcpInfo.ctoLen = 3;
     return;
   }
   if (count > remaining)

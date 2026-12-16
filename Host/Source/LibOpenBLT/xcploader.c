@@ -60,6 +60,13 @@
 #define XCPLOADER_CMD_PROGRAM_MAX     (0xC9u)    /**< XCP program max command code.    */
 #define XCPLOADER_CMD_PROGRAM_NEXT    (0xCAu)    /**< XCP program next command code.   */
 
+/** \brief Time to wait for a response to PROGRAM RESET, in ms. The OpenBLT bootloader
+ *         starts the user program right away and never responds, so waiting the full
+ *         T5 timeout only delays the end of every session. This only needs to be long
+ *         enough for the command to be sent before the transport is disconnected.
+ */
+#define XCPLOADER_PROGRAM_RESET_TIMEOUT_MS  (50u)
+
 /** \brief Largest block in master block mode: PROGRAM's length field is one byte. */
 #define XCPLOADER_PROGRAM_BLOCK_MAX   (255u)
 
@@ -1559,8 +1566,8 @@ static bool XcpLoaderSendCmdProgramReset(void)
      * allowed for the program reset command. Just make sure to only process the 
      * response if one was actually received.
      */
-    if (xcpSettings.transport->SendPacket(&cmdPacket, &resPacket, 
-                                           xcpSettings.timeoutT5))
+    if (xcpSettings.transport->SendPacket(&cmdPacket, &resPacket,
+                                           XCPLOADER_PROGRAM_RESET_TIMEOUT_MS))
     {
       /* Still here so a response was received. check if the reponse was valid. */
       if ( (resPacket.len != 1) || (resPacket.data[0] != XCPLOADER_CMD_PID_RES) )

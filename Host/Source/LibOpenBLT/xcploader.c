@@ -40,6 +40,7 @@
 #include "xcpprotect.h"                     /* XCP protection module                   */
 #include "firmware.h"                       /* Firmware data module                    */
 #include "util.h"                           /* Utility module                          */
+#include "heatshrink_encoder.h"             /* PROGRAM_FORMAT compression              */
 
 
 /****************************************************************************************
@@ -59,6 +60,12 @@
 #define XCPLOADER_CMD_PROGRAM_RESET   (0xCFu)    /**< XCP program reset command code.  */
 #define XCPLOADER_CMD_PROGRAM_MAX     (0xC9u)    /**< XCP program max command code.    */
 #define XCPLOADER_CMD_PROGRAM_NEXT    (0xCAu)    /**< XCP program next command code.   */
+#define XCPLOADER_CMD_PROGRAM_FORMAT  (0xCBu)    /**< XCP program format command code. */
+
+/** \brief PROGRAM_FORMAT compression method for heatshrink (0x80 and up are user
+ *         defined by the protocol). The bootloader's xcp.h has the same value.
+ */
+#define XCPLOADER_COMPRESSION_HEATSHRINK (0x80u)
 
 /** \brief Time to wait for a response to PROGRAM RESET, in ms. The OpenBLT bootloader
  *         starts the user program right away and never responds, so waiting the full
@@ -122,6 +129,8 @@ static bool XcpLoaderSendCmdProgramMax(uint8_t const * data);
 static bool XcpLoaderSendCmdProgramBlock(uint8_t length, uint8_t const * data,
                                          bool * unsupported);
 static bool XcpLoaderSendCmdProgramClear(uint32_t length);
+static bool XcpLoaderSendCmdProgramFormat(uint8_t compression);
+static uint8_t * XcpLoaderCompress(uint8_t const * data, uint32_t * len);
 /* XCP USER command functions related to the info table check customization. */
 static bool XcpLoaderSendCmdItCidGetInfo(uint32_t * tableAddress, uint16_t * tableLen);
 static bool XcpLoaderSendCmdItCidDownload(uint8_t const * data, uint8_t len);
@@ -173,6 +182,12 @@ static uint16_t xcpMaxDto;
  */
 static bool xcpBlockModeOff;
 
+/** \brief PROGRAM data is sent heatshrink compressed: the slave accepted PROGRAM_FORMAT. */
+static bool xcpCompressed;
+
+/** \brief Bytes of PROGRAM data sent this session, after compression. */
+static uint32_t xcpProgramBytesSent;
+
 
 /***********************************************************************************//**
 ** \brief     Obtains a pointer to the protocol structure, so that it can be linked to 
@@ -184,6 +199,18 @@ tSessionProtocol const * XcpLoaderGetProtocol(void)
 {
   return &xcpLoader;
 } /*** end of XcpLoaderGetProtocol ***/
+
+
+/************************************************************************************//**
+** \brief     Bytes of PROGRAM data sent since the session started, after compression.
+**            Compare with the image size to see what compression saved.
+** \return    Number of bytes.
+**
+****************************************************************************************/
+uint32_t XcpLoaderGetProgramBytesSent(void)
+{
+  return xcpProgramBytesSent;
+} /*** end of XcpLoaderGetProgramBytesSent ***/
 
 
 /************************************************************************************//**
@@ -202,6 +229,8 @@ static void XcpLoaderInit(void const * settings)
   xcpMaxProgCto = 0;
   xcpMaxDto = 0;
   xcpBlockModeOff = false;
+  xcpCompressed = false;
+  xcpProgramBytesSent = 0;
 
   /* Reset the XCP session layer settings. */
   xcpSettings.timeoutT1 = 1000;
@@ -474,6 +503,14 @@ static bool XcpLoaderStart(void)
         result = false;
       }
     }
+    /* Send PROGRAM data compressed if the slave takes it. One that does not rejects
+     * PROGRAM_FORMAT, and gets the data as is.
+     */
+    if (result)
+    {
+      xcpCompressed = XcpLoaderSendCmdProgramFormat(XCPLOADER_COMPRESSION_HEATSHRINK);
+      xcpProgramBytesSent = 0;
+    }
   }   
   /* Give the result back to the caller. */
   return result;
@@ -567,6 +604,7 @@ static bool XcpLoaderWriteData(uint32_t address, uint32_t len, uint8_t const * d
   bool result = false;
   uint8_t currentWriteCnt;
   uint32_t bufferOffset = 0;
+  uint8_t * compressed = NULL;
 
   /* Check parameters. */
   assert(data != NULL);
@@ -580,8 +618,18 @@ static bool XcpLoaderWriteData(uint32_t address, uint32_t len, uint8_t const * d
   {
     /* Init the result value to okay and only set it to error when a problem occurred. */
     result = true;
+    /* Compressed, the data is one heatshrink stream. SET_MTA below starts it, and the
+     * MTA stays the address of the data as written.
+     */
+    if (xcpCompressed)
+    {
+      compressed = XcpLoaderCompress(data, &len);
+      data = compressed;
+      result = (compressed != NULL);
+    }
+    xcpProgramBytesSent += len;
     /* First set the MTA pointer. */
-    if (!XcpLoaderSendCmdSetMta(address))
+    if ((result) && (!XcpLoaderSendCmdSetMta(address)))
     {
       result = false;
     }
@@ -604,7 +652,7 @@ static bool XcpLoaderWriteData(uint32_t address, uint32_t len, uint8_t const * d
           {
             /* Block programmed. */
           }
-          else if (unsupported)
+          else if ((unsupported) && (!xcpCompressed))
           {
             /* A bootloader without master block mode (or with smaller blocks), which
              * rejects it without programming anything. Continue without it at the same
@@ -661,6 +709,7 @@ static bool XcpLoaderWriteData(uint32_t address, uint32_t len, uint8_t const * d
       }
     }
   }
+  free(compressed);
   /* Give the result back to the caller. */
   return result;
 } /*** end of XcpLoaderWriteData ***/
@@ -1752,6 +1801,76 @@ static bool XcpLoaderSendCmdProgramBlock(uint8_t length, uint8_t const * data,
                   (resPacket.data[1] == XCPLOADER_ERR_CMD_UNKNOWN));
   return (resPacket.len == 1) && (resPacket.data[0] == XCPLOADER_CMD_PID_RES);
 } /*** end of XcpLoaderSendCmdProgramBlock ***/
+
+
+/************************************************************************************//**
+** \brief     Sends the XCP PROGRAM FORMAT command, to have PROGRAM data compressed.
+** \param     compression Compression method, XCPLOADER_COMPRESSION_HEATSHRINK.
+** \return    True if the slave accepted it, false if it rejected it or did not answer.
+**
+****************************************************************************************/
+static bool XcpLoaderSendCmdProgramFormat(uint8_t compression)
+{
+  tXcpTransportPacket cmdPacket;
+  tXcpTransportPacket resPacket;
+
+  /* Compression, encryption, programming and access method. */
+  cmdPacket.data[0] = XCPLOADER_CMD_PROGRAM_FORMAT;
+  cmdPacket.data[1] = compression;
+  cmdPacket.data[2] = 0;
+  cmdPacket.data[3] = 0;
+  cmdPacket.data[4] = 0;
+  cmdPacket.len = 5;
+  resPacket.len = 0;
+  if (!xcpSettings.transport->SendPacket(&cmdPacket, &resPacket, xcpSettings.timeoutT1))
+  {
+    return false;
+  }
+  return (resPacket.len == 1) && (resPacket.data[0] == XCPLOADER_CMD_PID_RES);
+} /*** end of XcpLoaderSendCmdProgramFormat ***/
+
+
+/************************************************************************************//**
+** \brief     Compresses data into one heatshrink stream, with the settings in
+**            heatshrink_config.h that the bootloader decodes with.
+** \param     data The data to compress.
+** \param     len  Its length in bytes; set to the compressed length.
+** \return    The compressed data, to free(), or NULL if out of memory.
+**
+****************************************************************************************/
+static uint8_t * XcpLoaderCompress(uint8_t const * data, uint32_t * len)
+{
+  static heatshrink_encoder encoder;
+  /* heatshrink grows data that does not compress by at most 1 bit per byte. */
+  size_t const capacity = *len + (*len / 8u) + 16u;
+  uint8_t * out = malloc(capacity);
+  size_t used;
+  size_t got;
+  size_t outLen = 0;
+
+  if (out == NULL)
+  {
+    return NULL;
+  }
+  heatshrink_encoder_reset(&encoder);
+  for (size_t in = 0; in < *len; in += used)
+  {
+    (void)heatshrink_encoder_sink(&encoder, (uint8_t *)&data[in], *len - in, &used);
+    do
+    {
+      (void)heatshrink_encoder_poll(&encoder, &out[outLen], capacity - outLen, &got);
+      outLen += got;
+    }
+    while (got > 0);
+  }
+  while (heatshrink_encoder_finish(&encoder) == HSER_FINISH_MORE)
+  {
+    (void)heatshrink_encoder_poll(&encoder, &out[outLen], capacity - outLen, &got);
+    outLen += got;
+  }
+  *len = (uint32_t)outLen;
+  return out;
+} /*** end of XcpLoaderCompress ***/
 
 
 /************************************************************************************//**

@@ -147,7 +147,11 @@ set(INCS ${INCS_ROOT} ${INCS_PORT})
 # Get source files from the root directory and the port directory.
 file(GLOB SRCS_ROOT "*.c")
 file(GLOB_RECURSE SRCS_PORT "${PROJECT_PORT_DIR}/*.c")
-set(SRCS ${SRCS_ROOT} ${SRCS_PORT})
+# The heatshrink encoder for compressed PROGRAM data (xcploader.c). It shares its source
+# and settings with the target's decoder.
+set(HEATSHRINK_DIR "${PROJECT_SOURCE_DIR}/../../../Target/Source/heatshrink")
+include_directories("${HEATSHRINK_DIR}")
+set(SRCS ${SRCS_ROOT} ${SRCS_PORT} "${HEATSHRINK_DIR}/heatshrink_encoder.c")
 
 # Add sources
 set(

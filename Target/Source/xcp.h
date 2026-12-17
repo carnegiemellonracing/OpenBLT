@@ -207,6 +207,12 @@
 #define XCP_CMD_PROGRAM_RESET       (0xcf)
 /** \brief PROGRAM_PREPARE command code. */
 #define XCP_CMD_PROGRAM_PREPARE     (0xcc)
+/** \brief PROGRAM_FORMAT command code. */
+#define XCP_CMD_PROGRAM_FORMAT      (0xcb)
+/** \brief PROGRAM_FORMAT compression method for heatshrink (0x80 and up are user
+ *         defined by the protocol). See heatshrink/heatshrink_config.h.
+ */
+#define XCP_COMPRESSION_HEATSHRINK  (0x80)
 /** \brief PROGRAM_MAX command code. */
 #define XCP_CMD_PROGRAM_MAX         (0xc9)
 /** \brief PROGRAM_NEXT command code. */

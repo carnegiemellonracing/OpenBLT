@@ -108,7 +108,8 @@ typedef struct t_xcp_loader_settings
 /****************************************************************************************
 * Function prototypes
 ****************************************************************************************/
-tSessionProtocol const * XcpLoaderGetProtocol(void);  
+tSessionProtocol const * XcpLoaderGetProtocol(void);
+uint32_t XcpLoaderGetProgramBytesSent(void);  
 
 #ifdef __cplusplus
 }

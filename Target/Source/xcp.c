@@ -30,6 +30,7 @@
 * Include files
 ****************************************************************************************/
 #include "boot.h"                                /* bootloader generic header          */
+#include "heatshrink/heatshrink_decoder.h"       /* PROGRAM_FORMAT compression         */
 
 
 #if (BOOT_COM_ENABLE > 0)
@@ -95,10 +96,13 @@ static void XcpCmdGetCalPage(blt_int8u *data);
 #if (XCP_RES_PROGRAMMING_EN == 1)
 static void XcpCmdProgramMax(blt_int8u *data);
 static void XcpCmdProgram(blt_int8u *data);
+static void XcpCmdProgramNext(blt_int8u *data);
 static void XcpCmdProgramStart(blt_int8u *data);
 static void XcpCmdProgramClear(blt_int8u *data);
 static void XcpCmdProgramReset(blt_int8u *data);
 static void XcpCmdProgramPrepare(blt_int8u *data);
+static void XcpCmdProgramFormat(blt_int8u *data);
+static blt_bool XcpProgramData(blt_int8u *data, blt_int8u len);
 #endif
 static void XcpCmdUser(blt_int8u *data);
 
@@ -155,6 +159,24 @@ static const blt_int8s xcpStationId[] = XCP_STATION_ID_STRING;
 ****************************************************************************************/
 /** \brief Local variable for storing XCP internal module info. */
 static tXcpInfo xcpInfo;
+
+#if (XCP_RES_PROGRAMMING_EN == 1)
+/** \brief Block being received in master block mode. len is 0 when there is none. */
+static struct
+{
+  blt_int8u data[XCP_PROGRAM_BLOCK_MAX];
+  blt_int8u len;
+  blt_int8u received;
+} xcpBlock;
+
+/** \brief Set by PROGRAM_FORMAT: PROGRAM data is heatshrink compressed. The MTA is
+ *         still the address of the decompressed data. SET_MTA starts a new stream.
+ */
+static blt_bool xcpCompressed;
+
+/** \brief Decoder for compressed PROGRAM data. */
+static heatshrink_decoder xcpDecoder;
+#endif
 
 
 /************************************************************************************//**
@@ -235,6 +257,13 @@ void XcpPacketReceived(blt_int8u *data, blt_int8u len)
   /* only continue if connected */
   else if (xcpInfo.connected == 1)
   {
+#if (XCP_RES_PROGRAMMING_EN == 1)
+    /* any other command cancels a master block mode transfer in progress */
+    if (data[0] != XCP_CMD_PROGRAM_NEXT)
+    {
+      xcpBlock.len = 0;
+    }
+#endif
     switch (data[0])
     {
       case XCP_CMD_UPLOAD:
@@ -276,6 +305,9 @@ void XcpPacketReceived(blt_int8u *data, blt_int8u len)
       case XCP_CMD_PROGRAM:
         XcpCmdProgram(data);
         break;
+      case XCP_CMD_PROGRAM_NEXT:
+        XcpCmdProgramNext(data);
+        break;
       case XCP_CMD_PROGRAM_START:
         XcpCmdProgramStart(data);
         break;
@@ -287,6 +319,9 @@ void XcpPacketReceived(blt_int8u *data, blt_int8u len)
         break;
       case XCP_CMD_PROGRAM_PREPARE:
         XcpCmdProgramPrepare(data);
+        break;
+      case XCP_CMD_PROGRAM_FORMAT:
+        XcpCmdProgramFormat(data);
         break;
 #endif
 #if (XCP_SEED_KEY_PROTECTION_EN == 1)
@@ -731,6 +766,11 @@ static void XcpCmdSetMta(blt_int8u *data)
 
   /* update mta. current implementation ignores address extension */
   xcpInfo.mta = XcpGetOrderedLong(&data[4]);
+
+#if (XCP_RES_PROGRAMMING_EN == 1)
+  /* compressed data that follows is a new stream */
+  heatshrink_decoder_reset(&xcpDecoder);
+#endif
 
   /* set packet length */
   xcpInfo.ctoLen = 1;
@@ -1308,6 +1348,9 @@ static void XcpCmdProgramStart(blt_int8u *data)
   xcpInfo.ctoData[5] = 0;
   xcpInfo.ctoData[6] = 0;
 
+  /* uncompressed until PROGRAM_FORMAT says otherwise */
+  xcpCompressed = BLT_FALSE;
+
   /* set packet length */
   xcpInfo.ctoLen = 7;
 } /*** end of XcpCmdProgramStart ***/
@@ -1332,8 +1375,8 @@ static void XcpCmdProgramMax(blt_int8u *data)
   }
 #endif
 
-  /* program the data */
-  if (NvmWrite((blt_addr)xcpInfo.mta, XCP_CTO_PACKET_LEN-1, &data[1]) == BLT_FALSE)
+  /* program the data and post increment the mta */
+  if (XcpProgramData(&data[1], XCP_CTO_PACKET_LEN-1) == BLT_FALSE)
   {
     /* error occurred during programming */
     XcpSetCtoError(XCP_ERR_GENERIC);
@@ -1342,9 +1385,6 @@ static void XcpCmdProgramMax(blt_int8u *data)
 
   /* set packet id to command response packet */
   xcpInfo.ctoData[0] = XCP_PID_RES;
-
-  /* post increment the mta */
-  xcpInfo.mta += XCP_CTO_PACKET_LEN-1;
 
   /* set packet length */
   xcpInfo.ctoLen = 1;
@@ -1370,11 +1410,23 @@ static void XcpCmdProgram(blt_int8u *data)
   }
 #endif
 
-  /* validate length of download request */
+  /* more data than fits in this packet? then this starts a master block mode transfer.
+   * the rest follows in PROGRAM_NEXT packets, without a response per packet.
+   */
   if (data[1] > (XCP_CTO_PACKET_LEN-2))
   {
-    /* requested data length is too long */
-    XcpSetCtoError(XCP_ERR_OUT_OF_RANGE);
+#if (XCP_PROGRAM_BLOCK_MAX < 255u)
+    if (data[1] > XCP_PROGRAM_BLOCK_MAX)
+    {
+      /* requested data length is too long */
+      XcpSetCtoError(XCP_ERR_OUT_OF_RANGE);
+      return;
+    }
+#endif
+    xcpBlock.len = data[1];
+    xcpBlock.received = (blt_int8u)(XCP_CTO_PACKET_LEN-2);
+    CpuMemCopy((blt_addr)xcpBlock.data, (blt_addr)&data[2], xcpBlock.received);
+    xcpInfo.ctoLen = 0;
     return;
   }
 
@@ -1395,17 +1447,64 @@ static void XcpCmdProgram(blt_int8u *data)
     }
     return;
   }
-  /* program the data */
-  if (NvmWrite((blt_addr)xcpInfo.mta, data[1], &data[2]) == BLT_FALSE)
+  /* program the data and post increment the mta */
+  if (XcpProgramData(&data[2], data[1]) == BLT_FALSE)
   {
     /* error occurred during programming */
     XcpSetCtoError(XCP_ERR_GENERIC);
     return;
   }
-
-  /* post increment the mta */
-  xcpInfo.mta += data[1];
 } /*** end of XcpCmdProgram ***/
+
+
+/************************************************************************************//**
+** \brief     XCP command processor function which handles the PROGRAM_NEXT command as
+**            defined by the protocol. Collects the rest of a block started by PROGRAM
+**            and programs it once complete, with a response only at the end.
+** \param     data Pointer to a byte buffer with the packet data.
+** \return    none
+**
+****************************************************************************************/
+static void XcpCmdProgramNext(blt_int8u *data)
+{
+  blt_int8u remaining = (blt_int8u)(xcpBlock.len - xcpBlock.received);
+  blt_int8u count = (blt_int8u)(XCP_CTO_PACKET_LEN-2);
+  blt_int8u len = xcpBlock.len;
+
+  /* data[1] is the number of bytes still to come, this packet's included */
+  if ((len == 0) || (data[1] != remaining))
+  {
+    /* lost packet. the response tells the master how many bytes were still expected */
+    xcpBlock.len = 0;
+    XcpSetCtoError(XCP_ERR_SEQUENCE);
+    xcpInfo.ctoData[2] = (len == 0) ? 0 : remaining;
+    xcpInfo.ctoLen = 3;
+    return;
+  }
+  if (count > remaining)
+  {
+    count = remaining;
+  }
+  CpuMemCopy((blt_addr)&xcpBlock.data[xcpBlock.received], (blt_addr)&data[2], count);
+  xcpBlock.received += count;
+
+  /* no response until the block is complete */
+  xcpInfo.ctoLen = 0;
+  if (xcpBlock.received < len)
+  {
+    return;
+  }
+
+  /* program the block and post increment the mta */
+  xcpBlock.len = 0;
+  if (XcpProgramData(xcpBlock.data, len) == BLT_FALSE)
+  {
+    XcpSetCtoError(XCP_ERR_GENERIC);
+    return;
+  }
+  xcpInfo.ctoData[0] = XCP_PID_RES;
+  xcpInfo.ctoLen = 1;
+} /*** end of XcpCmdProgramNext ***/
 
 
 /************************************************************************************//**
@@ -1481,6 +1580,98 @@ static void XcpCmdProgramReset(blt_int8u *data)
   /* set packet length */
   xcpInfo.ctoLen = 1;
 } /*** end of XcpCmdProgramReset ***/
+
+
+/************************************************************************************//**
+** \brief     XCP command processor function which handles the PROGRAM_FORMAT command as
+**            defined by the protocol. Only the compression method is supported: none
+**            (0x00) or heatshrink (XCP_COMPRESSION_HEATSHRINK). PROGRAM_START resets it
+**            to none, so a host that never sends this programs plain data.
+** \param     data Pointer to a byte buffer with the packet data.
+** \return    none
+**
+****************************************************************************************/
+static void XcpCmdProgramFormat(blt_int8u *data)
+{
+#if (XCP_SEED_KEY_PROTECTION_EN == 1)
+  /* check if PGM resource is unlocked */
+  if ((xcpInfo.protection & XCP_RES_PGM) == XCP_RES_PGM)
+  {
+    /* resource is locked. use seed/key sequence to unlock */
+    XcpSetCtoError(XCP_ERR_ACCESS_LOCKED);
+    return;
+  }
+#endif
+
+  /* data[1..4]: compression, encryption, programming and access method */
+  if (((data[1] != 0) && (data[1] != XCP_COMPRESSION_HEATSHRINK)) ||
+      (data[2] != 0) || (data[3] != 0) || (data[4] != 0))
+  {
+    XcpSetCtoError(XCP_ERR_OUT_OF_RANGE);
+    return;
+  }
+  xcpCompressed = (data[1] == XCP_COMPRESSION_HEATSHRINK) ? BLT_TRUE : BLT_FALSE;
+  heatshrink_decoder_reset(&xcpDecoder);
+
+  /* set packet id to command response packet */
+  xcpInfo.ctoData[0] = XCP_PID_RES;
+
+  /* set packet length */
+  xcpInfo.ctoLen = 1;
+} /*** end of XcpCmdProgramFormat ***/
+
+
+/************************************************************************************//**
+** \brief     Programs PROGRAM data at the MTA and post increments the MTA. Compressed
+**            data (see PROGRAM_FORMAT) is decoded first, and the MTA counts the decoded
+**            bytes.
+** \param     data The data as received.
+** \param     len  Number of bytes received.
+** \return    BLT_TRUE if successful, BLT_FALSE otherwise.
+**
+****************************************************************************************/
+static blt_bool XcpProgramData(blt_int8u *data, blt_int8u len)
+{
+  blt_int8u out[HEATSHRINK_STATIC_INPUT_BUFFER_SIZE];
+  size_t count;
+  HSD_poll_res polled;
+
+  if (xcpCompressed == BLT_FALSE)
+  {
+    if (NvmWrite((blt_addr)xcpInfo.mta, len, data) == BLT_FALSE)
+    {
+      return BLT_FALSE;
+    }
+    xcpInfo.mta += len;
+    return BLT_TRUE;
+  }
+
+  while (len > 0)
+  {
+    /* the decoder takes what fits in its input buffer, the rest after polling */
+    if (heatshrink_decoder_sink(&xcpDecoder, data, len, &count) < 0)
+    {
+      return BLT_FALSE;
+    }
+    data += count;
+    len -= (blt_int8u)count;
+    do
+    {
+      polled = heatshrink_decoder_poll(&xcpDecoder, out, sizeof(out), &count);
+      if (polled < 0)
+      {
+        return BLT_FALSE;
+      }
+      if ((count > 0) && (NvmWrite((blt_addr)xcpInfo.mta, (blt_int32u)count, out) == BLT_FALSE))
+      {
+        return BLT_FALSE;
+      }
+      xcpInfo.mta += (blt_int32u)count;
+    }
+    while (polled == HSDR_POLL_MORE);
+  }
+  return BLT_TRUE;
+} /*** end of XcpProgramData ***/
 
 
 /************************************************************************************//**
